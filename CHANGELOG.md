@@ -4,11 +4,13 @@ All notable changes to the hardware-verified **AERA Recovery (`aera-16.0`)** dev
 
 ---
 
-## 2026-12-07 — RAM-Staged Vendor Runtime & OnePlus 15 Parity (`90ad004`)
+## 2026-12-07 — Release `v1.1`: RAM-Staged Vendor Runtime, First-Boot `AeraGpu` Fix & OnePlus 15 Parity (`90ad004`, `3d42ffa`)
 - **Fixed ZIP Flashing `EBUSY` on `/tmp/vend` (`recovery/root/system/bin/aera_vendor_hal_init.sh`):**
   - Replaced permanent read-only block mounts of `vendor_a` (`/tmp/vend`) and `vendor_dlkm_a` (`/tmp/vdlkm`) with a clean **tmpfs RAM-staging flow** matching the official stable OnePlus 15 (`infiniti`) AERA architecture.
-  - Temporarily mounts `vendor` and `vendor_dlkm` under `/tmp/vend_src` and `/tmp/vdlkm_src`, copies Mali GPU firmware (`mali_csffw*.bin`), the 7 GPU/FBE HAL binaries, and required `lib64/*.so`, `egl/*.so`, and `hw/*mapper*`/`*gralloc*` shared libraries into tmpfs RAM (`/tmp/vend`), loads `mali_pixel.ko` / `mali_kbase.ko`, applies `resetprop` OS/security-patch sync, copies `/mnt/vendor/persist/ss` to `/tmp/ss/persist`, and **immediately unmounts all temporary block-device mounts** before starting any HAL service or `/system/bin/recovery`.
+  - Temporarily mounts `vendor` and `vendor_dlkm` under `/tmp/vend_src` and `/tmp/vdlkm_src`, copies Mali GPU firmware (`mali_csffw*.bin`), the 7 GPU/FBE HAL binaries, and required `lib64/*.so`, `egl/*.so`, and `hw/*mapper*`/`*gralloc*`/`*allocator*` shared libraries (including `android.hardware.graphics.allocator-aidl-impl.so`) into tmpfs RAM (`/tmp/vend`), loads `mali_pixel.ko` / `mali_kbase.ko`, applies `resetprop` OS/security-patch sync, copies `/mnt/vendor/persist/ss` to `/tmp/ss/persist`, and **immediately unmounts all temporary block-device mounts** before starting any HAL service or `/system/bin/recovery`.
   - Leaves **0 dynamic-partition-backed (`super`) mounts open** after boot, resolving `E:Unable to unmount /tmp/vend: Device or resource busy` (`Return code: -1`) during ZIP installations and `Super` unmap.
+- **Eliminated First-Boot `AeraGpu` `/vendor` Over-Mount Race (`recovery/aera_compat/aera_a17_compat.c`):**
+  - Added a `dlopen()` redirect for `/vendor/lib64/egl/*` and `/vendor/lib64/hw/*` to `/tmp/vend/lib64/...` whenever staged in tmpfs RAM, ensuring `AeraGpu` (`EGL 1.5, ARM, Mali-G710, 1440x3120 double scanout`) initializes reliably on first boot even while `PartitionManager` momentarily mounts `/vendor`, without ever pinning `dm-0`.
 - **Official OnePlus 15 (`infiniti`) AERA Parity (`BoardConfig.mk`, `aera_cheetah.mk`):**
   - Added `AERA_EXCLUDE_APEX := true` (eliminates `com.android.apex.cts.shim.apex` loop-mount errors during boot).
   - Added `AERA_COPY_RUNTIME_TO_RAM := 1`, `AERA_USE_SERIALNO_PROPERTY_FOR_DEVICE_ID := true`, `AERA_USE_TOOLBOX := true`, `AERA_INPUT_BLACKLIST := "hbtp_vm"`, `RECOVERY_SDCARD_ON_DATA := true`, `AERA_ENABLE_FS_COMPRESSION := true`, and `AERA_NO_RELOAD_AFTER_DECRYPTION := 1`.
