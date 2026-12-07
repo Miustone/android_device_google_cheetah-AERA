@@ -124,3 +124,25 @@ int ioctl(int fd, int request, ...) {
 
     return ret;
 }
+
+/* Redirect /vendor/lib64/egl and /vendor/lib64/hw dlopen calls to RAM-staged /tmp/vend/lib64/...
+ * whenever staged in tmpfs so AeraGpu never races with PartitionManager temporarily
+ * over-mounting /vendor during boot and never pins a super-backed mount busy. */
+__attribute__((visibility("default")))
+void* dlopen(const char* filename, int flags) {
+    typedef void* (*real_dlopen_fn)(const char*, int);
+    static real_dlopen_fn real_dlopen = NULL;
+    if (!real_dlopen) {
+        real_dlopen = (real_dlopen_fn)dlsym(RTLD_NEXT, "dlopen");
+    }
+    if (filename != NULL &&
+        (strncmp(filename, "/vendor/lib64/egl/", 18) == 0 ||
+         strncmp(filename, "/vendor/lib64/hw/", 17) == 0)) {
+        char ram_path[256];
+        int n = snprintf(ram_path, sizeof(ram_path), "/tmp/vend%s", filename + 7);
+        if (n > 0 && (size_t)n < sizeof(ram_path) && access(ram_path, R_OK) == 0) {
+            return real_dlopen(ram_path, flags);
+        }
+    }
+    return real_dlopen(filename, flags);
+}

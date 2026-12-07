@@ -89,7 +89,7 @@ if [ -d "$VSRC/lib64" ]; then
         b="$(basename "$f")"
         cp -f "$f" "$VRAM/lib64/egl/$b" 2>/dev/null || true
     done
-    for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so; do
+    for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so "$VSRC"/lib64/hw/*allocator*.so; do
         [ -f "$f" ] || continue
         b="$(basename "$f")"
         cp -f "$f" "$VRAM/lib64/hw/$b" 2>/dev/null || true
@@ -134,13 +134,20 @@ if [ -d "$VRAM/lib64" ]; then
         b="$(basename "$f")"
         [ -e "/vendor/lib64/egl/$b" ] || ln -sf "$f" "/vendor/lib64/egl/$b"
     done
-    # AeraGpu probes /vendor/lib64/egl/libEGL_adreno.so, libGLESv2_adreno.so & /vendor/lib64/libnativewindow.so
+    # Multi-GPU AeraGpu compatibility: keep Adreno fallback symlinks in BOTH $VRAM/lib64/egl
+    # and /vendor/lib64/egl so libaera_a17_compat's /tmp/vend dlopen redirect works even if
+    # PartitionManager temporarily over-mounts /vendor during boot.
     if [ -f "$VRAM/lib64/egl/libGLES_mali.so" ]; then
-        [ -e /vendor/lib64/egl/libEGL_adreno.so ] || ln -sf "$VRAM/lib64/egl/libGLES_mali.so" /vendor/lib64/egl/libEGL_adreno.so
-        [ -e /vendor/lib64/egl/libGLESv2_adreno.so ] || ln -sf "$VRAM/lib64/egl/libGLES_mali.so" /vendor/lib64/egl/libGLESv2_adreno.so
+        [ -e "$VRAM/lib64/egl/libEGL_adreno.so" ] || ln -sf "$VRAM/lib64/egl/libGLES_mali.so" "$VRAM/lib64/egl/libEGL_adreno.so"
+        [ -e "$VRAM/lib64/egl/libGLESv2_adreno.so" ] || ln -sf "$VRAM/lib64/egl/libGLES_mali.so" "$VRAM/lib64/egl/libGLESv2_adreno.so"
     fi
+    for f in "$VRAM"/lib64/egl/*.so; do
+        [ -e "$f" ] || continue
+        b="$(basename "$f")"
+        [ -e "/vendor/lib64/egl/$b" ] || ln -sf "$f" "/vendor/lib64/egl/$b"
+    done
     [ -f /system/lib64/libnativewindow.so ] && ln -sf /system/lib64/libnativewindow.so /vendor/lib64/libnativewindow.so
-    for f in "$VRAM"/lib64/hw/*mapper*.so "$VRAM"/lib64/hw/*gralloc*.so; do
+    for f in "$VRAM"/lib64/hw/*mapper*.so "$VRAM"/lib64/hw/*gralloc*.so "$VRAM"/lib64/hw/*allocator*.so; do
         [ -f "$f" ] || continue
         b="$(basename "$f")"
         [ -e "/vendor/lib64/hw/$b" ] || ln -sf "$f" "/vendor/lib64/hw/$b"
